@@ -223,8 +223,13 @@ void TextService::_publish_ui_presentation() {
     }
 
     const cxxime::CandidatePresentationPage& page = _candidatePresentation.page();
-    snapshot.candidate_page.count = static_cast<std::uint32_t>(
-        (std::min)(page.items.size(), static_cast<std::size_t>(cxxime::kCandidateCapacity)));
+    const std::size_t candidate_count =
+        (std::min)(page.items.size(), static_cast<std::size_t>(cxxime::kCandidateCapacity));
+    const std::uint32_t page_current =
+        static_cast<std::uint32_t>((std::max)(1, _candidatePresentation.page_current()));
+    const std::uint32_t page_total =
+        static_cast<std::uint32_t>((std::max)(1, _candidatePresentation.page_total()));
+    snapshot.candidate_page.count = static_cast<std::uint32_t>(candidate_count);
     snapshot.candidate_page.offset = static_cast<std::uint32_t>((std::max)(0, page.page_offset));
     const int returned_end = page.page_offset + static_cast<int>(snapshot.candidate_page.count);
     snapshot.candidate_known_count = static_cast<std::uint32_t>(
@@ -239,11 +244,8 @@ void TextService::_publish_ui_presentation() {
             : static_cast<std::uint32_t>(
                 (std::max)(0, (std::min)(page.highlighted,
                                          static_cast<int>(snapshot.candidate_page.count - 1))));
-    snapshot.candidate_page.page_current =
-        static_cast<std::uint32_t>((std::max)(1, _candidatePresentation.page_current()));
-    snapshot.candidate_page.page_total = static_cast<std::uint32_t>(
-        (std::max)(snapshot.candidate_page.page_current,
-                   static_cast<std::uint32_t>((std::max)(1, _candidatePresentation.page_total()))));
+    snapshot.candidate_page.page_current = page_current;
+    snapshot.candidate_page.page_total = (std::max)(page_current, page_total);
     for (std::uint32_t index = 0; index < snapshot.candidate_page.count; ++index) {
         const cxxime::CandidatePresentationItem& candidate = page.items[index];
         cxxime::UiCandidate& target = snapshot.candidate_page.candidates[index];

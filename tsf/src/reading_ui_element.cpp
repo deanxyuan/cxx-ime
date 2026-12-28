@@ -194,11 +194,12 @@ bool ReadingUIElement::begin(ITfThreadMgr* thread_mgr) {
         static_cast<ITfReadingInformationUIElement*>(this), &_show_external, &element_id);
     ui_mgr->Release();
 
-    if (FAILED(hr)) {
+    if (FAILED(hr) || element_id == TF_INVALID_UIELEMENTID) {
         _show_external = TRUE;
         const bool show_external = true;
-        cxxime_tsf::trace_reading_lifecycle(
-            _service, "begin", element_id, hr, "failed", &show_external);
+        cxxime_tsf::trace_reading_lifecycle(_service, "begin", element_id,
+                                            FAILED(hr) ? hr : E_UNEXPECTED, "failed",
+                                            &show_external);
         return true;
     }
 

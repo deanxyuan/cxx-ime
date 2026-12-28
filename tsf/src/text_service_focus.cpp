@@ -179,6 +179,7 @@ void TextService::_clear_effective_edit_target(const char* source, bool target_u
 bool TextService::_synchronize_effective_edit_target(ITfContext* event_context,
                                                      ITfDocumentMgr* event_document_mgr,
                                                      const char* source) {
+    cxxime_tsf::UiPresentationBatch ui_presentation_batch(*this);
     ITfDocumentMgr* document_mgr = nullptr;
     ITfContext* context = nullptr;
 
@@ -266,6 +267,16 @@ bool TextService::_synchronize_effective_edit_target(ITfContext* event_context,
         _effectiveEditTarget = next;
     }
 
+    const bool target_generation_changed =
+        action == cxxime_tsf::EffectiveEditTargetAction::kRebind || context_changed ||
+        document_changed;
+    if (target_generation_changed) {
+        ++_uiTargetGeneration;
+        if (_uiTargetGeneration == 0) {
+            ++_uiTargetGeneration;
+        }
+    }
+
     bool repaired = true;
     if ((action == cxxime_tsf::EffectiveEditTargetAction::kRebind &&
          (context_changed || document_changed)) ||
@@ -293,13 +304,6 @@ bool TextService::_synchronize_effective_edit_target(ITfContext* event_context,
     _inputFocused = true;
     _inputTargetUnavailable = false;
     _runtimeTargetValidationFailures = 0;
-    if (action == cxxime_tsf::EffectiveEditTargetAction::kRebind || context_changed ||
-        document_changed) {
-        ++_uiTargetGeneration;
-        if (_uiTargetGeneration == 0) {
-            ++_uiTargetGeneration;
-        }
-    }
     _update_state_poll_timer();
     _publish_ui_presentation();
 

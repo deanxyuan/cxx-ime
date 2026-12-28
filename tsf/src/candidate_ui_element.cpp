@@ -372,12 +372,13 @@ bool CandidateUIElement::begin(ITfThreadMgr* thread_mgr, ITfDocumentMgr* documen
         static_cast<ITfCandidateListUIElementBehavior*>(this), &_show_external, &element_id);
     ui_mgr->Release();
 
-    if (FAILED(hr)) {
+    if (FAILED(hr) || element_id == TF_INVALID_UIELEMENTID) {
         release_document_mgr();
         _show_external = TRUE;
         const bool show_external = true;
-        cxxime_tsf::trace_candidate_lifecycle(
-            _service, "begin", element_id, hr, "failed", &show_external);
+        cxxime_tsf::trace_candidate_lifecycle(_service, "begin", element_id,
+                                              FAILED(hr) ? hr : E_UNEXPECTED, "failed",
+                                              &show_external);
         return true;
     }
 

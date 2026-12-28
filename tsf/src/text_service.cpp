@@ -252,8 +252,8 @@ STDMETHODIMP TextService::ActivateEx(ITfThreadMgr* ptim, TfClientId tid, DWORD d
     _sessionId = 0;
     if (_ensure_ipc_session()) {
         cxxime::IPCResponse status_resp = {};
-        if (_ensure_ipc_session() &&
-            _client.get_status(_sessionId, status_resp) && status_resp.status == cxxime::IPCStatus::OK) {
+        if (_client.get_status(_sessionId, status_resp) &&
+            status_resp.status == cxxime::IPCStatus::OK) {
             initial_status = status_resp.ime_status;
             initial_status_available = true;
         }
