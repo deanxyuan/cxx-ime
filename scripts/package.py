@@ -459,7 +459,7 @@ def build_x86_platform_modules(
     host_diagnostics: bool = False,
     cancel_event: threading.Event | None = None,
 ) -> None:
-    """Build the 32-bit in-process IME modules with a platform-aware generator."""
+    """Build 32-bit TSF and the optional host probe."""
     build(
         build_dir,
         config,
@@ -526,7 +526,6 @@ def copy_binaries(
 ) -> None:
     """Copy built binaries to dist."""
     copy_binary(build_dir, config, "tsf", "cxxime_tsf_x64.dll")
-    copy_binary(build_dir, config, "legacy_ime", "cxxime_ime_x64.ime")
     if host_diagnostics:
         copy_binary(
             build_dir,
@@ -536,7 +535,6 @@ def copy_binaries(
         )
     if include_x86_modules:
         copy_binary(x86_build_dir, config, "tsf", "cxxime_tsf_x86.dll")
-        copy_binary(x86_build_dir, config, "legacy_ime", "cxxime_ime_x86.ime")
         if host_diagnostics:
             copy_binary(
                 x86_build_dir,
@@ -658,8 +656,6 @@ def check_debug_crt(config: str) -> None:
     for name in [
         "cxxime_tsf_x64.dll",
         "cxxime_tsf_x86.dll",
-        "cxxime_ime_x64.ime",
-        "cxxime_ime_x86.ime",
         "cxxime-ime-host-probe-x64.exe",
         "cxxime-ime-host-probe-x86.exe",
         "cxxime-resources.dll",
@@ -928,12 +924,10 @@ def print_summary(config: str, include_x86_modules: bool, host_diagnostics: bool
     print()
     print("Contents:")
     print("  cxxime_tsf_x64.dll       64-bit TSF text service DLL")
-    print("  cxxime_ime_x64.ime       64-bit legacy IMM IME module")
     if host_diagnostics:
         print("  cxxime-ime-host-probe-x64.exe 64-bit host takeover Probe")
     if include_x86_modules:
         print("  cxxime_tsf_x86.dll       32-bit TSF text service DLL")
-        print("  cxxime_ime_x86.ime       32-bit legacy IMM IME module")
         if host_diagnostics:
             print("  cxxime-ime-host-probe-x86.exe 32-bit host takeover Probe")
     print("  cxxime-resources.dll     Stable input profile resources")
@@ -988,7 +982,7 @@ def main():
     )
     parser.add_argument(
         "--x86-build-dir", default=DEFAULT_X86_BUILD_DIR,
-        help="CMake build directory for 32-bit IME module builds (default: build-package-x86)",
+        help="CMake build directory for the 32-bit TSF build (default: build-package-x86)",
     )
     parser.add_argument(
         "--output-dir", default=DEFAULT_OUTPUT_DIR,
@@ -1012,7 +1006,7 @@ def main():
     )
     parser.add_argument(
         "--skip-x86-tsf", action="store_true",
-        help="Skip 32-bit TSF/legacy IME builds for local dist-only checks (requires --skip-nsis)",
+        help="Skip 32-bit TSF for local dist-only checks (requires --skip-nsis)",
     )
     parser.add_argument(
         "--skip-tests", action="store_true", default=True,

@@ -14,7 +14,6 @@ def write_install_payload(
     """Generate one payload list for NSIS extraction and lifecycle cleanup."""
     root_files = [
         "cxxime_tsf_x64.dll",
-        "cxxime_ime_x64.ime",
         "cxxime-resources.dll",
         "cxxime-server.exe",
         "cxxime-settings.exe",
@@ -24,7 +23,6 @@ def write_install_payload(
     ]
     if include_x86_modules:
         root_files.insert(1, "cxxime_tsf_x86.dll")
-        root_files.insert(3, "cxxime_ime_x86.ime")
     if host_diagnostics:
         root_files.extend(["cxxime-ime-host-probe-x64.exe", "export_host_trace.ps1"])
         if include_x86_modules:

@@ -278,8 +278,6 @@ $report = [ordered]@{
         clsid = $cxxImeClsid
         tsf_x64 = if ($installDir) { Join-Path $installDir "cxxime_tsf_x64.dll" } else { "" }
         tsf_x86 = if ($installDir) { Join-Path $installDir "cxxime_tsf_x86.dll" } else { "" }
-        ime_x64 = if ($installDir) { Join-Path $installDir "cxxime_ime_x64.ime" } else { "" }
-        ime_x86 = if ($installDir) { Join-Path $installDir "cxxime_ime_x86.ime" } else { "" }
         system_ime_x64 = $systemImeX64
         system_ime_x86 = $systemImeX86
         resources = if ($installDir) { Join-Path $installDir "cxxime-resources.dll" } else { "" }
@@ -290,8 +288,6 @@ $report = [ordered]@{
 $programFiles = @(
     "cxxime_tsf_x64.dll",
     "cxxime_tsf_x86.dll",
-    "cxxime_ime_x64.ime",
-    "cxxime_ime_x86.ime",
     "cxxime-resources.dll",
     "cxxime-server.exe",
     "cxxime-settings.exe",
@@ -410,7 +406,7 @@ Generated: $((Get-Date).ToString("yyyy-MM-dd HH:mm:ss zzz"))
 
 Included by default:
 - diagnostics.json with version, OS, install path, data path, user path, file metadata and hashes.
-- diagnostics.json also records System32/SysWOW64 cxxime.ime file existence and hashes.
+- diagnostics.json checks for leftover System32/SysWOW64 cxxime.ime files from older versions.
 - trace-summary.txt with log file metadata and recent error/slow-event counters.
 - registry query output for uninstall, CLSID, TIP, legacy HKL and keyboard preload state.
 - tasklist output for CxxIME processes, TSF DLLs and cxxime.ime module ownership.

@@ -29,6 +29,8 @@ add_executable(cxxime-installer-helper
     src/installer_path_security.cc
     src/installer_server_process.cc
     src/installer_tsf.cc
+    src/legacy_cleanup.cc
+    src/legacy_cleanup.h
 )
 
 target_include_directories(cxxime-installer-helper PRIVATE
@@ -41,6 +43,7 @@ target_link_libraries(cxxime-installer-helper PRIVATE
     ole32.lib
     uuid.lib
     advapi32.lib
+    version.lib
 )
 
 cxxime_add_version_resource(

@@ -64,7 +64,6 @@ Function un.RollbackTransaction
     StrCmp $0 "1" 0 un_rollback_failed
     Delete "$INSTDIR\${UNINSTALL_TRANSACTION_MARKER}"
     Delete "$INSTDIR\${UNINSTALL_TRANSACTION_TEMP}"
-    Delete "$InstallBaseDir\${SYSTEM_IME_REMOVE_MARKER}"
     Push 1
     Return
 

@@ -192,3 +192,22 @@ Function CleanupLegacyInstallFiles
         RMDir /REBOOTOK "$RegisteredInstallDir"
     legacy_cleanup_done:
 FunctionEnd
+
+; The old HKL and system modules must remain available until rollback is no longer possible.
+Function CleanupLegacyIme
+    nsExec::Exec '"$PLUGINSDIR\cxxime-installer-helper.exe" cleanup-legacy-ime "$InstallBaseDir"'
+    Pop $0
+    StrCmp $0 "0" legacy_ime_cleanup_done
+    StrCmp $0 "3" legacy_ime_cleanup_reboot
+    StrCmp $0 "4" 0 legacy_ime_cleanup_warning
+    legacy_ime_cleanup_reboot:
+    SetRebootFlag true
+    StrCmp $0 "3" legacy_ime_cleanup_done
+    DetailPrint "旧版组件已登记重启清理，但另有归属不明的文件或布局被保留。"
+    legacy_ime_cleanup_warning:
+    StrCpy $FailureMessage "CxxIME 已安装，但旧版输入法组件未完全清理。请重启后重新运行安装程序。"
+    DetailPrint "$FailureMessage"
+    IfSilent +2
+        MessageBox MB_ICONEXCLAMATION "$FailureMessage"
+    legacy_ime_cleanup_done:
+FunctionEnd

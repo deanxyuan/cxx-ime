@@ -27,9 +27,6 @@ def check_installer_payload(
         '"$WINDIR\\Sysnative\\regsvr32.exe" /u /s',
         '"$SYSDIR\\regsvr32.exe" /s',
         '"$SYSDIR\\regsvr32.exe" /u /s',
-        "kernel32::CopyFileW",
-        'Delete /REBOOTOK "$WINDIR\\Sysnative\\cxxime.ime"',
-        'Delete /REBOOTOK "$SYSDIR\\cxxime.ime"',
         "CxxIME 需要 64 位 Windows。",
         "UninstPage custom un.ConfirmPage un.ConfirmPageLeave",
         "删除用户配置和词库数据",
@@ -64,7 +61,6 @@ def check_installer_payload(
 
     required = {
         "cxxime_tsf_x64.dll",
-        "cxxime_ime_x64.ime",
         "cxxime-resources.dll",
         "cxxime-server.exe",
         "cxxime-settings.exe",
@@ -74,7 +70,7 @@ def check_installer_payload(
         *(f"data/{name}" for name in manifest_files),
     }
     if require_x86:
-        required.update({"cxxime_tsf_x86.dll", "cxxime_ime_x86.ime"})
+        required.add("cxxime_tsf_x86.dll")
     if host_diagnostics:
         required.update({"cxxime-ime-host-probe-x64.exe", "export_host_trace.ps1"})
         if require_x86:
@@ -86,6 +82,8 @@ def check_installer_payload(
     require_text(errors, macro, "!macro InstallVersionPayload", "install_payload.nsh")
     require_text(errors, macro, 'File "install-manifest.json"', "install_payload.nsh")
     for relative in files:
+        if relative.lower().endswith(".ime"):
+            add_error(errors, f"install-manifest.json: obsolete IME module: {relative}")
         if relative == "uninstall.exe":
             continue
         source = relative.replace("/", "\\")

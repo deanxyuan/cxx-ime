@@ -99,10 +99,8 @@ Function un.CheckFileLocks
     nsExec::ExecToStack \
         '"$PLUGINSDIR\cxxime-installer-helper.exe" query --report "$LockReportPath" \
         "$INSTDIR\cxxime_tsf_x64.dll" "$INSTDIR\cxxime_tsf_x86.dll" \
-        "$INSTDIR\cxxime_ime_x64.ime" "$INSTDIR\cxxime_ime_x86.ime" \
         "$INSTDIR\cxxime-resources.dll" "$INSTDIR\cxxime-server.exe" \
-        "$INSTDIR\cxxime-settings.exe" "$INSTDIR\uninstall.exe" \
-        "$WINDIR\System32\cxxime.ime" "$SYSDIR\cxxime.ime"'
+        "$INSTDIR\cxxime-settings.exe" "$INSTDIR\uninstall.exe"'
     Pop $0
     Pop $1
     StrCmp $0 "0" un_lock_done

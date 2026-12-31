@@ -125,7 +125,6 @@ Function RecoverTransaction
         Return
 
     transaction_state_loaded:
-    Call CancelPendingSystemImeUpdate
     StrCmp $MultiVersionInstall "1" transaction_multiversion_restore
     Goto transaction_remove_partial_install
 

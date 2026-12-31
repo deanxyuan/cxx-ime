@@ -118,17 +118,6 @@ Function un.PrepareTransaction
     Push 0
 FunctionEnd
 
-Function un.PrepareSystemImeRemoval
-    WriteINIStr "$InstallBaseDir\${SYSTEM_IME_REMOVE_MARKER}" "remove" "pending" "1"
-    IfErrors un_prepare_system_ime_removal_failed
-    Push 1
-    Return
-
-    un_prepare_system_ime_removal_failed:
-    StrCpy $FailureMessage "无法记录传统 IME 删除状态。"
-    Push 0
-FunctionEnd
-
 Function un.UnregisterInstalledTsf
     StrCmp $UninstallTsfX86Registered "1" 0 un_unregister_installed_x64_path
     StrCpy $2 "$INSTDIR\cxxime_tsf_x86.dll"
@@ -163,70 +152,5 @@ Function un.UnregisterInstalledTsf
 
     un_unregister_installed_x64_missing:
     StrCpy $FailureMessage "缺少已注册的 64 位 TSF 模块。"
-    Push 0
-FunctionEnd
-
-Function un.RemoveSystemIme
-    IfFileExists "$InstallBaseDir\maintenance\ime-*.pending" \
-        un_remove_system_ime_after_pending
-    IfFileExists "$InstallBaseDir\${LEGACY_SYSTEM_IME_X64_PENDING}" \
-        un_remove_system_ime_after_pending
-    IfFileExists "$InstallBaseDir\${LEGACY_SYSTEM_IME_X86_PENDING}" \
-        un_remove_system_ime_after_pending
-    StrCpy $2 0
-    ClearErrors
-    Delete /REBOOTOK "$WINDIR\Sysnative\cxxime.ime"
-    IfErrors un_remove_system_ime_failed
-    IfFileExists "$WINDIR\Sysnative\cxxime.ime" 0 +2
-        StrCpy $2 1
-    ClearErrors
-    Delete /REBOOTOK "$SYSDIR\cxxime.ime"
-    IfErrors un_remove_system_ime_failed
-    IfFileExists "$SYSDIR\cxxime.ime" 0 +2
-        StrCpy $2 1
-    StrCmp $2 "1" un_remove_system_ime_deferred
-        Delete "$InstallBaseDir\${SYSTEM_IME_REMOVE_MARKER}"
-        Push 1
-        Return
-    un_remove_system_ime_after_pending:
-    IfFileExists "$WINDIR\Sysnative\cxxime.ime" un_queue_system_ime_x64_delete
-        System::Call 'kernel32::CopyFileW(\
-            w "$INSTDIR\cxxime_ime_x64.ime", \
-            w "$WINDIR\Sysnative\cxxime.ime", i 0) i .r0'
-        StrCmp $0 "0" un_remove_system_ime_failed
-    un_queue_system_ime_x64_delete:
-    System::Call 'kernel32::MoveFileExW(\
-        w "$WINDIR\Sysnative\cxxime.ime", p 0, \
-        i ${MOVEFILE_DELAY_UNTIL_REBOOT}) i .r0 ?e'
-    StrCmp $0 "0" un_remove_system_ime_failed
-    IfFileExists "$SYSDIR\cxxime.ime" un_queue_system_ime_x86_delete
-        System::Call 'kernel32::CopyFileW(\
-            w "$INSTDIR\cxxime_ime_x86.ime", \
-            w "$SYSDIR\cxxime.ime", i 0) i .r0'
-        StrCmp $0 "0" un_remove_system_ime_failed
-    un_queue_system_ime_x86_delete:
-    System::Call 'kernel32::MoveFileExW(\
-        w "$SYSDIR\cxxime.ime", p 0, \
-        i ${MOVEFILE_DELAY_UNTIL_REBOOT}) i .r0 ?e'
-    StrCmp $0 "0" un_remove_system_ime_failed
-    IfFileExists "$InstallBaseDir\${LEGACY_SYSTEM_IME_X64_PENDING}" 0 +2
-        System::Call 'kernel32::MoveFileExW(\
-            w "$InstallBaseDir\${LEGACY_SYSTEM_IME_X64_PENDING}", \
-            p 0, i ${MOVEFILE_DELAY_UNTIL_REBOOT})'
-    IfFileExists "$InstallBaseDir\${LEGACY_SYSTEM_IME_X86_PENDING}" 0 +2
-        System::Call 'kernel32::MoveFileExW(\
-            w "$InstallBaseDir\${LEGACY_SYSTEM_IME_X86_PENDING}", \
-            p 0, i ${MOVEFILE_DELAY_UNTIL_REBOOT})'
-    SetRebootFlag true
-    un_remove_system_ime_deferred:
-    System::Call 'kernel32::MoveFileExW(\
-        w "$InstallBaseDir\${SYSTEM_IME_REMOVE_MARKER}", \
-        p 0, i ${MOVEFILE_DELAY_UNTIL_REBOOT}) i .r0 ?e'
-    StrCmp $0 "0" un_remove_system_ime_failed
-    Push 1
-    Return
-
-    un_remove_system_ime_failed:
-    DetailPrint "无法登记传统 IME 文件清理，将在后续安装时重试。"
     Push 0
 FunctionEnd

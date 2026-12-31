@@ -119,17 +119,6 @@ bool path_does_not_exist(const std::wstring& path) {
     return false;
 }
 
-bool generation_paths_are_available(const std::wstring& root, const std::string& generation) {
-    std::wstring wide;
-    if (!utf8_to_wide(generation, &wide)) {
-        return false;
-    }
-    const std::wstring pending_prefix = maintenance_dir(root) + L"\\ime-" + wide;
-    return path_does_not_exist(root + L"\\" + wide) &&
-           path_does_not_exist(pending_prefix + L"-x64.pending") &&
-           path_does_not_exist(pending_prefix + L"-x86.pending");
-}
-
 } // namespace
 
 void set_error(unsigned long* error_code, unsigned long value) {
@@ -401,7 +390,7 @@ bool allocate_target(const std::wstring& root, const std::string& version,
             generation.push_back(kHex[bytes[index] & 0x0f]);
         }
         const std::wstring path = generation_path(root, generation);
-        if (!path.empty() && generation_paths_are_available(root, generation)) {
+        if (!path.empty() && path_does_not_exist(path)) {
             result->install_target = path;
             set_error(error_code, ERROR_SUCCESS);
             return true;

@@ -20,7 +20,6 @@ class InstallPayloadTest(unittest.TestCase):
     def create_payload(self, directory: str, include_x86: bool, host_diagnostics: bool) -> None:
         root_files = [
             "cxxime_tsf_x64.dll",
-            "cxxime_ime_x64.ime",
             "cxxime-resources.dll",
             "cxxime-server.exe",
             "cxxime-settings.exe",
@@ -29,7 +28,7 @@ class InstallPayloadTest(unittest.TestCase):
             "THIRD_PARTY_NOTICES.txt",
         ]
         if include_x86:
-            root_files.extend(["cxxime_tsf_x86.dll", "cxxime_ime_x86.ime"])
+            root_files.append("cxxime_tsf_x86.dll")
         if host_diagnostics:
             root_files.extend(["cxxime-ime-host-probe-x64.exe", "export_host_trace.ps1"])
             if include_x86:
@@ -55,6 +54,10 @@ class InstallPayloadTest(unittest.TestCase):
             self.assertEqual(manifest["format"], "cxxime-install-manifest")
             self.assertEqual(len(manifest["files"]), len(set(manifest["files"])))
             self.assertIn("uninstall.exe", manifest["files"])
+            self.assertIn("cxxime_tsf_x64.dll", manifest["files"])
+            self.assertIn("cxxime_tsf_x86.dll", manifest["files"])
+            self.assertFalse(any(name.endswith(".ime") for name in manifest["files"]))
+            self.assertNotIn(".ime\"", macro)
             for relative in manifest["files"]:
                 if relative != "uninstall.exe":
                     nsis_path = relative.replace("/", "\\")

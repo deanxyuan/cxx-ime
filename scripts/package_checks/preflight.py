@@ -26,7 +26,6 @@ def check_required_files(
 ) -> None:
     required_files = [
         "cxxime_tsf_x64.dll",
-        "cxxime_ime_x64.ime",
         "cxxime-resources.dll",
         "cxxime-server.exe",
         "cxxime-settings.exe",
@@ -56,7 +55,7 @@ def check_required_files(
             if os.path.exists(os.path.join(dist_dir, name)):
                 add_error(errors, f"host diagnostic file must not be packaged: {name}")
     if require_x86:
-        required_files.extend(["cxxime_tsf_x86.dll", "cxxime_ime_x86.ime"])
+        required_files.append("cxxime_tsf_x86.dll")
         if host_diagnostics:
             required_files.append("cxxime-ime-host-probe-x86.exe")
 
@@ -106,7 +105,6 @@ def check_binary_architectures(
 ) -> None:
     x64_files = [
         "cxxime_tsf_x64.dll",
-        "cxxime_ime_x64.ime",
         "cxxime-resources.dll",
         "cxxime-server.exe",
         "cxxime-settings.exe",
@@ -118,7 +116,7 @@ def check_binary_architectures(
         require_machine(errors, os.path.join(dist_dir, name), dist_dir, MACHINE_X64)
 
     if require_x86:
-        x86_files = ["cxxime_tsf_x86.dll", "cxxime_ime_x86.ime"]
+        x86_files = ["cxxime_tsf_x86.dll"]
         if host_diagnostics:
             x86_files.append("cxxime-ime-host-probe-x86.exe")
         for name in x86_files:

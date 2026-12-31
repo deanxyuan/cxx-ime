@@ -470,6 +470,23 @@ add_cxxime_test(installer_lifecycle_test
     SOURCES installer/installer_lifecycle_test.cc
     DEPS cxxime-installer-lock
 )
+add_cxxime_test(legacy_cleanup_test
+    SOURCES
+        installer/legacy_cleanup_test.cc
+        ${CMAKE_SOURCE_DIR}/installer/src/legacy_cleanup.cc
+    DEPS cxxime-installer-lock advapi32 version
+)
+target_include_directories(legacy_cleanup_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/installer/src
+    ${CMAKE_SOURCE_DIR}/shared/include
+)
+# Use only version resources, without building or installing a legacy input method.
+cxxime_add_version_resource(
+    legacy_cleanup_test
+    "CxxIME Legacy IME"
+    "cxxime_ime_x64.ime"
+    VFT_APP
+)
 add_cxxime_test(installer_version_test
     SOURCES installer/installer_version_test.cc
     DEPS cxxime-installer-lock

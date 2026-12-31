@@ -28,8 +28,6 @@ Unicode true
 !define UNINSTALL_TRANSACTION_MARKER ".cxxime-uninstall-transaction"
 !define UNINSTALL_TRANSACTION_TEMP ".cxxime-uninstall-transaction.tmp"
 !define MOVEFILE_REPLACE_WRITE_THROUGH 0x9
-!define MOVEFILE_DELAY_UNTIL_REBOOT 0x4
-!define MOVEFILE_REPLACE_DELAY_UNTIL_REBOOT 0x5
 
 !ifndef VERSION
     !error "VERSION must be provided by package.py"
@@ -270,12 +268,6 @@ Section "Install"
     install_start_new_server:
     Call StartNewServer
     Pop $0
-    StrCmp $0 "1" install_prepare_system_ime
-        Goto install_failed_after_transaction
-
-    install_prepare_system_ime:
-    Call PrepareSystemImeUpdate
-    Pop $0
     StrCmp $0 "1" install_write_marker
         Goto install_failed_after_transaction
 
@@ -297,19 +289,10 @@ Section "Install"
     IfErrors 0 install_transaction_marker_removed
         DetailPrint "安装状态已提交，但未能删除安装事务标记。"
     install_transaction_marker_removed:
+    Call CleanupLegacyIme
     Call CollectInstallGarbage
     Delete /REBOOTOK "$InstallBaseDir\${LEGACY_INSTALL_STATE_MARKER}"
     Delete /REBOOTOK "$InstallBaseDir\${LEGACY_INSTALL_STATE_TEMP}"
-    Call CopyNewSystemIme
-    Pop $0
-    StrCmp $0 "1" install_system_ime_committed
-        IfSilent install_system_ime_warning_silent
-            MessageBox MB_ICONEXCLAMATION \
-                "CxxIME ${VERSION} 已安装，但系统 IME 模块未能完成更新。$\r$\n$\r$\n$FailureMessage$\r$\n$\r$\n\
-                安装状态已保留，后续运行安装程序时会再次尝试。"
-        install_system_ime_warning_silent:
-        DetailPrint "$FailureMessage"
-    install_system_ime_committed:
     CreateDirectory "$PROFILE\cxxime"
     IfFileExists "$PROFILE\cxxime\default.json" install_user_config_ready
         CopyFiles /SILENT /FILESONLY "$INSTDIR\data\default.json" "$PROFILE\cxxime"
@@ -421,17 +404,32 @@ Section "Uninstall"
     StrCmp $0 "1" un_lifecycle_valid
         Call un.FailAndRestart
     un_lifecycle_valid:
+    nsExec::Exec '"$PLUGINSDIR\cxxime-installer-helper.exe" cleanup-legacy-ime "$InstallBaseDir"'
+    Pop $0
+    StrCmp $0 "0" un_legacy_cleanup_done
+    StrCmp $0 "2" un_legacy_cleanup_conflict
+    StrCmp $0 "3" un_legacy_cleanup_reboot
+    StrCmp $0 "4" un_legacy_cleanup_reboot_conflict
+        StrCpy $FailureMessage "旧版输入法组件未能安全清理，卸载未继续。请检查文件或重启后重试。"
+        Call un.FailAndRestart
+    un_legacy_cleanup_conflict:
+    DetailPrint "无法确认旧版组件归属，保留相关文件和键盘布局。"
+    StrCpy $UninstallCleanupWarning 1
+    Goto un_legacy_cleanup_done
+    un_legacy_cleanup_reboot:
+    SetRebootFlag true
+    Goto un_legacy_cleanup_done
+    un_legacy_cleanup_reboot_conflict:
+    SetRebootFlag true
+    DetailPrint "旧版组件已登记重启清理，但另有归属不明的文件或布局被保留。"
+    StrCpy $UninstallCleanupWarning 1
+    un_legacy_cleanup_done:
     Call un.PrepareTransaction
     Pop $0
     StrCmp $0 "1" un_transaction_ready
         Call un.FailAndRestart
 
     un_transaction_ready:
-    Call un.PrepareSystemImeRemoval
-    Pop $0
-    StrCmp $0 "1" un_system_ime_removal_ready
-        Call un.FailAndRestart
-    un_system_ime_removal_ready:
     Call un.UnregisterInstalledTsf
     Pop $0
     StrCmp $0 "1" un_remove_registry
@@ -472,10 +470,6 @@ Section "Uninstall"
         Goto un_rollback_failure
     un_run_registry_removed:
 
-    Call un.RemoveSystemIme
-    Pop $0
-    StrCmp $0 "1" +2
-        StrCpy $UninstallCleanupWarning 1
     RMDir /r "$SMPROGRAMS\CxxIME"
     Call un.CommitInstallLifecycle
     Pop $0
@@ -485,7 +479,6 @@ Section "Uninstall"
     Delete /REBOOTOK "$InstallBaseDir\${RUNTIME_TEMP}"
     Delete /REBOOTOK "$InstallBaseDir\${LEGACY_INSTALL_STATE_MARKER}"
     Delete /REBOOTOK "$InstallBaseDir\${LEGACY_INSTALL_STATE_TEMP}"
-    Delete /REBOOTOK "$InstallBaseDir\${SYSTEM_IME_UPDATE_MARKER}"
     StrCmp $LifecycleRemaining "-1" un_remove_user_data
     StrCmp $LifecycleRemaining "0" 0 un_remove_user_data
     StrCmp $LifecycleUnknown "0" 0 un_remove_user_data

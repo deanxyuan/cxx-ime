@@ -20,7 +20,6 @@ def check_diagnostics_script(
     text = read_text(script_path)
     label = "collect_diagnostics.ps1"
     require_text(errors, text, '"cxxime_tsf_x64.dll"', label)
-    require_text(errors, text, '"cxxime_ime_x64.ime"', label)
     require_text(errors, text, '"cxxime-resources.dll"', label)
     require_text(errors, text, "$report.system_ime_files", label)
     require_text(errors, text, "Get-FileInfoSafe -Path $systemImeX64", label)
@@ -37,6 +36,5 @@ def check_diagnostics_script(
         require_text(errors, text, f'"{name}"', label)
     if require_x86:
         require_text(errors, text, '"cxxime_tsf_x86.dll"', label)
-        require_text(errors, text, '"cxxime_ime_x86.ime"', label)
         require_text(errors, text, "registry-clsid-32.txt", label)
         require_text(errors, text, "registry-tip-32.txt", label)

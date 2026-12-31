@@ -85,7 +85,7 @@ target_link_libraries(cxxime-tsf PRIVATE
     oleaut32
     uuid
     advapi32
-    imm32
+    $<$<BOOL:${CXXIME_ENABLE_HOST_DIAGNOSTICS}>:imm32>
 )
 
 if(CMAKE_SIZEOF_VOID_P EQUAL 8)

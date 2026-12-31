@@ -67,7 +67,6 @@ add_subdirectory(third_party/miniz)
 add_subdirectory(shared)
 add_subdirectory(engine)
 add_subdirectory(ipc)
-add_subdirectory(legacy_ime)
 add_subdirectory(resource)
 add_subdirectory(tsf)
 add_subdirectory(server)
@@ -79,7 +78,7 @@ if(CXXIME_BUILD_HOST_PROBE)
 endif()
 
 add_custom_target(cxxime-platform-modules
-    DEPENDS cxxime-ime cxxime-tsf
+    DEPENDS cxxime-tsf
 )
 if(CXXIME_BUILD_HOST_PROBE)
     add_dependencies(cxxime-platform-modules cxxime-ime-host-probe)

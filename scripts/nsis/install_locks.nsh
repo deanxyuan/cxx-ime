@@ -170,13 +170,7 @@ Function VerifyRestoredInstall
     IfFileExists "$INSTDIR\cxxime_tsf_x64.dll" 0 restored_install_no_old_tsf_x86
         Goto restored_install_invalid
     restored_install_no_old_tsf_x86:
-    IfFileExists "$INSTDIR\cxxime_tsf_x86.dll" 0 restored_install_no_old_ime_x64
-        Goto restored_install_invalid
-    restored_install_no_old_ime_x64:
-    IfFileExists "$WINDIR\Sysnative\cxxime.ime" 0 restored_install_no_old_ime_x86
-        Goto restored_install_invalid
-    restored_install_no_old_ime_x86:
-    IfFileExists "$SYSDIR\cxxime.ime" 0 restored_install_registry
+    IfFileExists "$INSTDIR\cxxime_tsf_x86.dll" 0 restored_install_registry
         Goto restored_install_invalid
 
     restored_install_check_files:

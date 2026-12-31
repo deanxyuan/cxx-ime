@@ -22,7 +22,7 @@ def main() -> int:
     parser.add_argument(
         "--allow-missing-x86",
         action="store_true",
-        help="Allow dist-only checks without 32-bit TSF/legacy IME modules.",
+        help="Allow dist-only checks without the 32-bit TSF module.",
     )
     parser.add_argument(
         "--host-diag",
