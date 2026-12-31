@@ -125,6 +125,11 @@ Function RecoverTransaction
         Return
 
     transaction_state_loaded:
+    ; Registration starts only after the stage directory has been renamed.
+    StrCmp $TransactionDir $StageDir 0 transaction_target
+        Call DiscardInstallStage
+        Return
+    transaction_target:
     StrCmp $MultiVersionInstall "1" transaction_multiversion_restore
     Goto transaction_remove_partial_install
 
@@ -147,12 +152,8 @@ Function RecoverTransaction
         Push 0
         Return
     transaction_multiversion_restore_cleanup:
-    RMDir /r "$INSTDIR"
-    IfFileExists "$INSTDIR\*" transaction_recovery_failed
-    StrCmp $TransactionDir $INSTDIR transaction_multiversion_restore_done
-        RMDir /r "$TransactionDir"
-        IfFileExists "$TransactionDir" transaction_recovery_failed
-    transaction_multiversion_restore_done:
+    RMDir /r "$TransactionDir"
+    IfFileExists "$TransactionDir\*" transaction_recovery_failed
     Push 1
     Return
 
@@ -210,6 +211,10 @@ Function RecoverInterruptedInstall
         Return
 
     recover_remove_uncommitted_stage:
+    Call DiscardInstallStage
+FunctionEnd
+
+Function DiscardInstallStage
     ClearErrors
     RMDir /r "$StageDir"
     IfErrors recover_staged_cleanup_failed
@@ -220,6 +225,6 @@ Function RecoverInterruptedInstall
     Return
 
     recover_staged_cleanup_failed:
-    StrCpy $FailureMessage "无法清理已完成安装留下的 CxxIME 文件。"
+    StrCpy $FailureMessage "无法清理 CxxIME 安装暂存目录。"
     Push 0
 FunctionEnd

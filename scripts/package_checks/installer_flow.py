@@ -5,6 +5,15 @@ from __future__ import annotations
 from package_checks.common import forbid_text, require_order, require_text
 
 
+def _function_body(errors: list[str], text: str, name: str) -> str:
+    start = text.find(f"Function {name}\n")
+    end = text.find("FunctionEnd", start)
+    if start < 0 or end < 0:
+        errors.append(f"Installer recovery: missing function {name}")
+        return ""
+    return text[start:end]
+
+
 def check_installer_flow(
     errors: list[str],
     text: str,
@@ -133,6 +142,34 @@ def check_installer_flow(
         ],
         "Uninstall root reboot cleanup",
     )
+
+    recovery = _function_body(errors, text, "RecoverTransaction")
+    discard = _function_body(errors, text, "DiscardInstallStage")
+    require_order(
+        errors,
+        recovery,
+        [
+            "Call LoadTransactionState",
+            "StrCmp $TransactionDir $StageDir 0 transaction_target",
+            "Call DiscardInstallStage",
+            "Return",
+            "transaction_target:",
+            "Call UnregisterTransactionTsf",
+            "Call RegisterPreviousTsf",
+        ],
+        "Only a promoted installation may roll back TSF registration",
+    )
+    staged = recovery.partition("transaction_target:")[0].lower()
+    cleanup = discard.lower()
+    for operation in (
+        "Call UnregisterTransactionTsf",
+        "Call RegisterPreviousTsf",
+        "Call RegisterNewTsf",
+        "Call RestorePreviousRegistry",
+        "regsvr32",
+    ):
+        if operation.lower() in staged or operation.lower() in cleanup:
+            errors.append(f"Stage recovery must not modify registration: {operation}")
 
     for obsolete in (
         "CheckPreviousVersionLimit",

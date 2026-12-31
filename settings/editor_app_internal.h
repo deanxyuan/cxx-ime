@@ -4,6 +4,7 @@
 #define CXXIME_SETTINGS_EDITOR_APP_INTERNAL_H_
 
 #include <string>
+#include <vector>
 
 #include <windows.h>
 #include <commctrl.h>
@@ -22,7 +23,7 @@ inline constexpr UINT kLexiconBatchAddCompleteMessage = WM_APP + 106;
 inline constexpr UINT kUserBackupCompleteMessage = WM_APP + 107;
 inline constexpr UINT_PTR kLexiconCodeTimerId = 4100;
 
-extern float g_dpi;
+extern int g_dpi;
 extern HFONT g_hFont;
 extern int kListW;
 extern int kPadX;
@@ -37,7 +38,33 @@ extern int kCtlX;
 int S(int value);
 void init_layout();
 HFONT get_font();
-void scale_panel_children(HWND panel, float ratio, HFONT font);
+
+class PanelLayout {
+public:
+    void capture(HWND panel, int dpi);
+    void apply(int dpi, HFONT font);
+
+private:
+    struct Control {
+        HWND hwnd;
+        POINT origin;
+        SIZE size;
+    };
+
+    struct Column {
+        HWND list;
+        int index;
+        int width;
+        int dpi;
+    };
+
+    void capture_children(HWND panel);
+
+    int initial_dpi_ = USER_DEFAULT_SCREEN_DPI;
+    int current_dpi_ = USER_DEFAULT_SCREEN_DPI;
+    std::vector<Control> controls_;
+    std::vector<Column> columns_;
+};
 
 int make_label(const wchar_t* text, int x, int y, HWND parent);
 void make_aligned_label(const wchar_t* text, int y, HWND parent);

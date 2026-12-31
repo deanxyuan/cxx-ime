@@ -33,7 +33,8 @@ const wchar_t* kPanelNames[] = {
     L"输入", L"界面", L"高级布局", L"快捷键", L"词库管理", L"特殊符号", L"备份与导入",
     L"故障排查", L"关于"
 };
-const int kPanelCount = 9;
+constexpr int kWindowWidth = 700;
+constexpr int kWindowHeight = 450;
 
 UINT settings_navigate_message() {
     static const UINT message = RegisterWindowMessageW(cxxime::kSettingsNavigateMessage);
@@ -55,9 +56,7 @@ int settings_panel_index(cxxime::SettingsPanel panel) {
 
 } // namespace
 
-int EditorApp::run(HINSTANCE hInst,
-                   float dpiScale,
-                   cxxime::SettingsPanel initialPanel) {
+int EditorApp::run(HINSTANCE hInst, cxxime::SettingsPanel initialPanel) {
     // Keep exclusion alive until the app's workers, previews and drafts are destroyed.
     EditorInstance instance;
     if (!instance) {
@@ -74,7 +73,7 @@ int EditorApp::run(HINSTANCE hInst,
         }
         return 1;
     }
-    g_dpi = dpiScale;
+    g_dpi = GetDpiForSystem();
     EditorApp app;
     g_app = &app;
     app.initial_panel_ = initialPanel;
@@ -102,7 +101,7 @@ int EditorApp::run(HINSTANCE hInst,
 
     app.hwnd_ = CreateWindowExW(0, cxxime::kSettingsWindowClass, cxxime::kSettingsWindowTitle,
                                 WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN,
-                                CW_USEDEFAULT, CW_USEDEFAULT, S(700), S(450),
+                                CW_USEDEFAULT, CW_USEDEFAULT, S(kWindowWidth), S(kWindowHeight),
                                 nullptr, nullptr, hInst, &app);
     if (!app.hwnd_) return 1;
     activate_settings_window(app.hwnd_);
@@ -119,6 +118,12 @@ int EditorApp::run(HINSTANCE hInst,
 }
 
 void EditorApp::create_controls(HWND window) {
+    const int dpi = GetDpiForWindow(window);
+    if (dpi != g_dpi) {
+        g_dpi = dpi;
+        SetWindowPos(window, nullptr, 0, 0, S(kWindowWidth), S(kWindowHeight),
+                     SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
     init_layout();
     RECT client_rect;
     GetClientRect(window, &client_rect);
@@ -179,6 +184,9 @@ void EditorApp::create_controls(HWND window) {
     create_backup_panel(hPanels_[6], panel_width);
     create_diagnostics_panel(hPanels_[7]);
     create_about_panel(hPanels_[8], panel_width);
+    for (int i = 0; i < kPanelCount; ++i) {
+        panelLayouts_[i].capture(hPanels_[i], g_dpi);
+    }
 
     CreateWindowExW(0, L"BUTTON", L"确定", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
                     save_x, button_y, button_width, button_height, window,
@@ -441,6 +449,9 @@ LRESULT CALLBACK EditorApp::wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
 
     switch (msg) {
+    case WM_NCCREATE:
+        EnableNonClientDpiScaling(hwnd);
+        break;
     case WM_CREATE:
         a->hwnd_ = hwnd;
         a->create_controls(hwnd);
@@ -496,9 +507,7 @@ LRESULT CALLBACK EditorApp::wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         a->update_preview();
         return 0;
     case WM_DPICHANGED: {
-        float oldDpi = g_dpi;
-        g_dpi = (float)LOWORD(wp) / 96.0f;
-        float ratio = g_dpi / oldDpi;
+        g_dpi = LOWORD(wp);
         init_layout();
         HFONT oldFont = g_hFont;
         HFONT oldFooterFont = a->hFooterFont_;
@@ -518,8 +527,7 @@ LRESULT CALLBACK EditorApp::wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                                           L"Microsoft YaHei UI");
 
         RECT* rc = (RECT*)lp;
-        SetWindowPos(hwnd, nullptr, rc->left, rc->top,
-                     rc->right - rc->left, rc->bottom - rc->top,
+        SetWindowPos(hwnd, nullptr, rc->left, rc->top, S(kWindowWidth), S(kWindowHeight),
                      SWP_NOZORDER | SWP_NOACTIVATE);
 
         RECT cr; GetClientRect(hwnd, &cr);
@@ -543,7 +551,7 @@ LRESULT CALLBACK EditorApp::wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         for (int i = 0; i < kPanelCount; ++i) {
             if (!a->hPanels_[i]) continue;
             SetWindowPos(a->hPanels_[i], nullptr, panelX, panelY, panelW_, panelContH, SWP_NOZORDER);
-            scale_panel_children(a->hPanels_[i], ratio, newFont);
+            a->panelLayouts_[i].apply(g_dpi, newFont);
         }
         if (a->hAboutTitle_) {
             SendMessageW(a->hAboutTitle_, WM_SETFONT, (WPARAM)a->hAboutTitleFont_, TRUE);

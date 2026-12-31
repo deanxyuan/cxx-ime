@@ -1,6 +1,6 @@
 // Copyright (c) 2026 CxxIME Contributors. Apache License 2.0.
 
-#include <cmath>
+#include <map>
 #include <vector>
 
 #include <windows.h>
@@ -119,7 +119,7 @@ TEST(CustomPhrasePanel, native_controls_save_literals_and_reorder_through_isolat
 }
 
 TEST(CustomPhrasePanel, dpi_scaling_updates_visible_and_hidden_nested_controls_and_columns) {
-    test::ScopedDpiAwarenessContext dpi;
+    test::ScopedDpiAwarenessContext dpi(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE);
     INITCOMMONCONTROLSEX controls = {sizeof(controls), ICC_LISTVIEW_CLASSES};
     ASSERT_TRUE(InitCommonControlsEx(&controls));
     cxxime::settings::init_layout();
@@ -129,7 +129,7 @@ TEST(CustomPhrasePanel, dpi_scaling_updates_visible_and_hidden_nested_controls_a
     // The existing dictionary pages and the new page are sibling layout containers.
     HWND dictionary = CreateWindowExW(WS_EX_CONTROLPARENT, L"STATIC", L"", WS_CHILD, 8, 40, 500,
                                       320, root, nullptr, GetModuleHandleW(nullptr), nullptr);
-    HWND query = CreateWindowExW(0, L"EDIT", L"existing query", WS_CHILD | WS_VISIBLE, 8, 0, 320,
+    HWND query = CreateWindowExW(0, L"EDIT", L"existing query", WS_CHILD | WS_VISIBLE, 7, 0, 321,
                                  28, dictionary, nullptr, GetModuleHandleW(nullptr), nullptr);
     cxxime::settings::CustomPhrasePanel panel;
     panel.create(root, 8, 40, 500, 320);
@@ -159,38 +159,63 @@ TEST(CustomPhrasePanel, dpi_scaling_updates_visible_and_hidden_nested_controls_a
     ASSERT_TRUE(
         GetObjectW(cxxime::settings::get_font(), sizeof(font_description), &font_description));
     const int initial_font_height = font_description.lfHeight;
-    std::vector<HFONT> fonts;
-    float previous_scale = 1.0f;
-    for (float scale : {1.25f, 1.5f, 1.0f}) {
-        font_description.lfHeight = static_cast<LONG>(std::lround(initial_font_height * scale));
-        HFONT font = CreateFontIndirectW(&font_description);
-        ASSERT_TRUE(font != nullptr);
-        fonts.push_back(font);
-        cxxime::settings::scale_panel_children(root, scale / previous_scale, font);
+    std::map<int, HFONT> fonts;
+    cxxime::settings::PanelLayout layout;
+    layout.capture(root, USER_DEFAULT_SCREEN_DPI);
+    int resized_width = 0;
+    for (int target : {120, 144, 96, 144, 120, 96}) {
+        const auto scale = [target](int value) {
+            return MulDiv(value, target, USER_DEFAULT_SCREEN_DPI);
+        };
+        auto& font = fonts[target];
+        if (!font) {
+            font_description.lfHeight = scale(initial_font_height);
+            font = CreateFontIndirectW(&font_description);
+            ASSERT_TRUE(font != nullptr);
+        }
+        layout.apply(target, font);
         for (std::size_t index = 0; index < windows.size(); ++index) {
             const RECT current = bounds(windows[index]);
             const RECT before = original[index];
-            ASSERT_LE(std::abs(current.left - std::lround(before.left * scale)), 2L);
-            ASSERT_LE(std::abs(current.top - std::lround(before.top * scale)), 2L);
-            ASSERT_LE(std::abs(current.right - current.left -
-                               std::lround((before.right - before.left) * scale)),
-                      2L);
-            ASSERT_LE(std::abs(current.bottom - current.top -
-                               std::lround((before.bottom - before.top) * scale)),
-                      2L);
+            ASSERT_EQ(current.left, scale(before.left));
+            ASSERT_EQ(current.top, scale(before.top));
+            ASSERT_EQ(current.right - current.left, scale(before.right - before.left));
+            ASSERT_EQ(current.bottom - current.top, scale(before.bottom - before.top));
         }
         for (HWND control : {query, GetDlgItem(panel.hwnd(), 1), list, GetDlgItem(panel.hwnd(), 4),
                              GetDlgItem(panel.hwnd(), 6)}) {
             ASSERT_EQ(reinterpret_cast<HFONT>(SendMessageW(control, WM_GETFONT, 0, 0)), font);
         }
-        ASSERT_LE(std::abs(ListView_GetColumnWidth(list, 0) - std::lround(column_width * scale)),
-                  2L);
+        ASSERT_EQ(ListView_GetColumnWidth(list, 0), scale(column_width));
+        if (resized_width == 0) {
+            resized_width = ListView_GetColumnWidth(list, 1) + 7;
+            ASSERT_TRUE(ListView_SetColumnWidth(list, 1, resized_width));
+        } else {
+            ASSERT_EQ(ListView_GetColumnWidth(list, 1), MulDiv(resized_width, target, 120));
+        }
         ASSERT_TRUE((GetWindowLongPtrW(dictionary, GWL_STYLE) & WS_VISIBLE) == 0);
         ASSERT_TRUE((GetWindowLongPtrW(panel.hwnd(), GWL_STYLE) & WS_VISIBLE) != 0);
-        previous_scale = scale;
+    }
+    // Also start from already-rounded coordinates on a higher-DPI display.
+    for (int start : {120, 144}) {
+        HFONT font = fonts.at(start);
+        layout.apply(start, font);
+        const RECT expected = bounds(query);
+        cxxime::settings::PanelLayout high_dpi_layout;
+        high_dpi_layout.capture(root, start);
+        high_dpi_layout.apply(USER_DEFAULT_SCREEN_DPI, cxxime::settings::get_font());
+        RECT client{};
+        ASSERT_TRUE(GetClientRect(panel.hwnd(), &client));
+        for (HWND child = GetWindow(panel.hwnd(), GW_CHILD); child;
+             child = GetWindow(child, GW_HWNDNEXT)) {
+            ASSERT_LE(bounds(child).bottom, client.bottom);
+        }
+        high_dpi_layout.apply(start, font);
+        const RECT restored = bounds(query);
+        ASSERT_TRUE(EqualRect(&expected, &restored));
     }
     DestroyWindow(root);
-    for (HFONT font : fonts) {
-        DeleteObject(font);
+    for (const auto& entry : fonts) {
+        DeleteObject(entry.second);
     }
 }

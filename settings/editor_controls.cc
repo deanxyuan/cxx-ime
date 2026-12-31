@@ -3,13 +3,12 @@
 #include "editor_app_internal.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cwchar>
 
 namespace cxxime {
 namespace settings {
 
-float g_dpi = 1.0f;
+int g_dpi = USER_DEFAULT_SCREEN_DPI;
 HFONT g_hFont = nullptr;
 int kListW = 0;
 int kPadX = 0;
@@ -21,7 +20,7 @@ int kPanelPadLeft = 0;
 int kLblW = 0;
 int kCtlX = 0;
 
-int S(int value) { return static_cast<int>(value * g_dpi + 0.5f); }
+int S(int value) { return MulDiv(value, g_dpi, USER_DEFAULT_SCREEN_DPI); }
 
 void init_layout() {
     kListW = S(150);
@@ -44,33 +43,63 @@ HFONT get_font() {
     return g_hFont;
 }
 
-void scale_panel_children(HWND panel, float ratio, HFONT font) {
-    const auto scale = [ratio](int value) { return static_cast<int>(std::lround(value * ratio)); };
+void PanelLayout::capture(HWND panel, int dpi) {
+    initial_dpi_ = dpi;
+    current_dpi_ = dpi;
+    controls_.clear();
+    columns_.clear();
+    capture_children(panel);
+}
+
+void PanelLayout::capture_children(HWND panel) {
     for (HWND control = GetWindow(panel, GW_CHILD); control;
          control = GetWindow(control, GW_HWNDNEXT)) {
-        // Recurse through layout containers, not the internal children of native controls.
-        if ((GetWindowLongPtrW(control, GWL_EXSTYLE) & WS_EX_CONTROLPARENT) != 0) {
-            scale_panel_children(control, ratio, font);
-        }
         RECT rect = {};
         GetWindowRect(control, &rect);
         POINT origin = {rect.left, rect.top};
         ScreenToClient(panel, &origin);
-        SetWindowPos(control, nullptr, scale(origin.x), scale(origin.y),
-                     scale(rect.right - rect.left), scale(rect.bottom - rect.top),
-                     SWP_NOZORDER | SWP_NOACTIVATE);
-        SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
+        SIZE size = {rect.right - rect.left, rect.bottom - rect.top};
 
         wchar_t class_name[32] = {};
         GetClassNameW(control, class_name, 32);
-        if (_wcsicmp(class_name, WC_LISTVIEWW) == 0) {
+        if (_wcsicmp(class_name, WC_COMBOBOXW) == 0) {
+            RECT dropped = {};
+            if (SendMessageW(control, CB_GETDROPPEDCONTROLRECT, 0,
+                             reinterpret_cast<LPARAM>(&dropped))) {
+                size.cy = dropped.bottom - dropped.top;
+            }
+        } else if (_wcsicmp(class_name, WC_LISTVIEWW) == 0) {
             const int columns = Header_GetItemCount(ListView_GetHeader(control));
             for (int column = 0; column < columns; ++column) {
-                ListView_SetColumnWidth(control, column,
-                                        scale(ListView_GetColumnWidth(control, column)));
+                columns_.push_back(
+                    {control, column, ListView_GetColumnWidth(control, column), initial_dpi_});
             }
         }
+        controls_.push_back({control, origin, size});
+        // Recurse through layout containers, not the internal children of native controls.
+        if ((GetWindowLongPtrW(control, GWL_EXSTYLE) & WS_EX_CONTROLPARENT) != 0) {
+            capture_children(control);
+        }
     }
+}
+
+void PanelLayout::apply(int dpi, HFONT font) {
+    const auto scale = [this, dpi](int value) { return MulDiv(value, dpi, initial_dpi_); };
+    for (const auto& control : controls_) {
+        SendMessageW(control.hwnd, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
+        SetWindowPos(control.hwnd, nullptr, scale(control.origin.x), scale(control.origin.y),
+                     scale(control.size.cx), scale(control.size.cy), SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    for (auto& column : columns_) {
+        const int width = ListView_GetColumnWidth(column.list, column.index);
+        // A user resize or a change of dictionary view establishes a new baseline.
+        if (width != MulDiv(column.width, current_dpi_, column.dpi)) {
+            column.width = width;
+            column.dpi = current_dpi_;
+        }
+        ListView_SetColumnWidth(column.list, column.index, MulDiv(column.width, dpi, column.dpi));
+    }
+    current_dpi_ = dpi;
 }
 
 int make_label(const wchar_t* text, int x, int y, HWND parent) {
@@ -114,10 +143,10 @@ HWND make_edit(int id, int x, int y, int width, HWND parent) {
 }
 
 HWND make_combo(int id, int x, int y, int width, HWND parent) {
-    HWND combo =
-        CreateWindowExW(0, L"COMBOBOX", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST,
-                        x, y, width, 200, parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
-                        GetModuleHandle(nullptr), nullptr);
+    HWND combo = CreateWindowExW(0, L"COMBOBOX", L"",
+                                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST, x, y, width,
+                                 S(200), parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
+                                 GetModuleHandle(nullptr), nullptr);
     SendMessageW(combo, WM_SETFONT, reinterpret_cast<WPARAM>(get_font()), TRUE);
     return combo;
 }

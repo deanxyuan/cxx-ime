@@ -69,6 +69,37 @@ struct CanvasSnapshot {
     }
 };
 
+void check_dialog_dpi(HWND dialog, HWND canvas) {
+    const int initial_dpi = GetDpiForWindow(dialog);
+    RECT suggested{};
+    ASSERT_TRUE(GetWindowRect(dialog, &suggested));
+    HWND scene = GetDlgItem(dialog, 3103);
+    RECT original{};
+    ASSERT_TRUE(
+        SendMessageW(scene, CB_GETDROPPEDCONTROLRECT, 0, reinterpret_cast<LPARAM>(&original)));
+    for (int dpi : {120, 144, 96, initial_dpi}) {
+        SendMessageW(dialog, WM_DPICHANGED, MAKELONG(dpi, dpi),
+                     reinterpret_cast<LPARAM>(&suggested));
+        RECT preview{};
+        RECT confirm{};
+        ASSERT_TRUE(GetWindowRect(canvas, &preview));
+        ASSERT_TRUE(GetWindowRect(GetDlgItem(dialog, IDOK), &confirm));
+        ASSERT_EQ(preview.right - preview.left, MulDiv(600, dpi, USER_DEFAULT_SCREEN_DPI));
+        ASSERT_GT(confirm.top, preview.bottom);
+        // A synthetic DPI message does not change the monitor's actual frame metrics.
+        if (dpi == static_cast<int>(GetDpiForWindow(dialog))) {
+            RECT client{};
+            ASSERT_TRUE(GetClientRect(dialog, &client));
+            MapWindowPoints(dialog, nullptr, reinterpret_cast<POINT*>(&client), 2);
+            ASSERT_LE(confirm.bottom, client.bottom);
+        }
+    }
+    RECT restored{};
+    ASSERT_TRUE(
+        SendMessageW(scene, CB_GETDROPPEDCONTROLRECT, 0, reinterpret_cast<LPARAM>(&restored)));
+    ASSERT_EQ(restored.bottom - restored.top, original.bottom - original.top);
+}
+
 void check_plain_preview(HWND dialog, HWND canvas) {
     HWND scene = GetDlgItem(dialog, 3103);
     ASSERT_TRUE(IsWindowEnabled(scene));
@@ -212,6 +243,7 @@ struct DialogDriver {
     bool exercise_controls = false;
     bool disable = false;
     bool inspect_canvas = false;
+    bool check_dpi = false;
     std::vector<std::wstring> choices;
     std::size_t next_choice = 0;
     background_test::Files* capture_files = nullptr;
@@ -290,6 +322,9 @@ struct DialogDriver {
         ASSERT_TRUE(canvas != nullptr);
         ASSERT_TRUE(GetWindowLongPtrW(canvas, GWL_STYLE) & WS_TABSTOP);
         ASSERT_TRUE(GetDlgItem(dialog, 3104) != nullptr);
+        if (self.check_dpi) {
+            check_dialog_dpi(dialog, canvas);
+        }
         if (IsWindowEnabled(GetDlgItem(dialog, 3104))) {
             // Releasing a slider at its current value must not regenerate or disable Confirm.
             SendMessageW(dialog, WM_HSCROLL, TB_THUMBPOSITION,
@@ -457,9 +492,11 @@ TEST(BackgroundDialog, cancel_discards_new_copy_but_not_preexisting_resource) {
 }
 
 TEST(BackgroundDialog, empty_background_can_be_confirmed_without_selecting_a_file) {
+    test::ScopedDpiAwarenessContext dpi(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE);
     background_test::Files files;
     cxxime::Config config;
     DialogDriver driver(false, false);
+    driver.check_dpi = true;
     auto result = cxxime::settings::edit_background(driver.owner, config);
     ASSERT_TRUE(driver.visited);
     ASSERT_TRUE(result.has_value());

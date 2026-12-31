@@ -22,6 +22,7 @@
 #include <cxxime/user_backup_control.h>
 
 #include "custom_phrase_panel.h"
+#include "editor_app_internal.h"
 #include "lexicon_panel_model.h"
 #include "lexicon_view_tabs.h"
 
@@ -33,7 +34,6 @@ class LexiconQueryService;
 class EditorApp {
 public:
     static int run(HINSTANCE hInst,
-                   float dpiScale = 1.0f,
                    cxxime::SettingsPanel initialPanel = cxxime::SettingsPanel::kInput);
 
     // Preview
@@ -147,7 +147,9 @@ private:
     cxxime::SettingsPanel initial_panel_ = cxxime::SettingsPanel::kInput;
 
     // Panel container windows
-    HWND hPanels_[9] = {};
+    static constexpr int kPanelCount = 9;
+    HWND hPanels_[kPanelCount] = {};
+    PanelLayout panelLayouts_[kPanelCount];
 
     // Symbols panel: the same read-only table used by the engine.
     SymbolTable symbolTable_;

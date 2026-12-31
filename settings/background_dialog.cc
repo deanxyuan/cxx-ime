@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <iterator>
 #include <thread>
+#include <vector>
 
 #include <commctrl.h>
 #include <commdlg.h>
@@ -44,6 +45,17 @@ std::wstring select_background_file(HWND owner) {
 }
 
 class BackgroundDialog {
+    struct ControlLayout {
+        HWND hwnd;
+        int x;
+        int y;
+        int width;
+        int height;
+        bool below_canvas;
+    };
+
+    std::vector<ControlLayout> controls;
+
 public:
     std::function<std::wstring(HWND)> select_file;
     Config config;
@@ -148,6 +160,12 @@ public:
             0, type, text, WS_CHILD | WS_VISIBLE | style, px(x), px(y), px(width), px(height), hwnd,
             reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), GetModuleHandleW(nullptr), nullptr);
         SendMessageW(result, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
+        // Keep logical coordinates below the canvas relative to its variable height.
+        const bool below_canvas = y >= kCanvasTop + canvas_height;
+        if (below_canvas) {
+            y -= canvas_height;
+        }
+        controls.push_back({result, x, y, width, height, below_canvas});
         return result;
     }
 
@@ -518,8 +536,6 @@ public:
     }
 
     void change_dpi(UINT dpi, RECT suggested) {
-        const int old_scale = scale;
-        const int old_height = canvas_height;
         scale = dpi;
         MONITORINFO monitor{sizeof(monitor)};
         GetMonitorInfoW(MonitorFromRect(&suggested, MONITOR_DEFAULTTONEAREST), &monitor);
@@ -530,23 +546,12 @@ public:
         HFONT next_font = CreateFontW(-px(14), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
                                       DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                                       CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Microsoft YaHei UI");
-        for (HWND child = GetWindow(hwnd, GW_CHILD); child; child = GetWindow(child, GW_HWNDNEXT)) {
-            RECT bounds{};
-            GetWindowRect(child, &bounds);
-            MapWindowPoints(nullptr, hwnd, reinterpret_cast<POINT*>(&bounds), 2);
-            const int x = MulDiv(bounds.left, USER_DEFAULT_SCREEN_DPI, old_scale);
-            int y = MulDiv(bounds.top, USER_DEFAULT_SCREEN_DPI, old_scale);
-            const int width =
-                MulDiv(bounds.right - bounds.left, USER_DEFAULT_SCREEN_DPI, old_scale);
-            int height = MulDiv(bounds.bottom - bounds.top, USER_DEFAULT_SCREEN_DPI, old_scale);
-            if (child == canvas) {
-                height = canvas_height;
-            } else if (y >= kCanvasTop + old_height) {
-                y += canvas_height - old_height;
-            }
-            SetWindowPos(child, nullptr, px(x), px(y), px(width), px(height),
+        for (const auto& item : controls) {
+            const int y = item.below_canvas ? item.y + canvas_height : item.y;
+            const int height = item.hwnd == canvas ? canvas_height : item.height;
+            SendMessageW(item.hwnd, WM_SETFONT, reinterpret_cast<WPARAM>(next_font), FALSE);
+            SetWindowPos(item.hwnd, nullptr, px(item.x), px(y), px(item.width), px(height),
                          SWP_NOZORDER | SWP_NOACTIVATE);
-            SendMessageW(child, WM_SETFONT, reinterpret_cast<WPARAM>(next_font), TRUE);
         }
         DeleteObject(font);
         font = next_font;
@@ -683,6 +688,7 @@ public:
     static LRESULT CALLBACK proc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
         auto* self = reinterpret_cast<BackgroundDialog*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
         if (message == WM_NCCREATE) {
+            EnableNonClientDpiScaling(hwnd);
             self = static_cast<BackgroundDialog*>(
                 reinterpret_cast<CREATESTRUCTW*>(lp)->lpCreateParams);
             self->hwnd = hwnd;
